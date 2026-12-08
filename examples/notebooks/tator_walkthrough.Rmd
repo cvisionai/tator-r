@@ -1,0 +1,465 @@
+---
+title: "Getting Started with Tator in R (`tator-r`)"
+subtitle: "A hands-on walkthrough of the dynamic OpenAPI client, data frames, plots, and media transfers"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    theme: flatly
+    code_folding: show
+params:
+  host: !r Sys.getenv("TATOR_HOST", unset = "https://cloud.tator.io")
+  project_id: NULL
+  max_media: 50
+  max_localizations: 500
+  run_temp_roundtrip: false
+---
+
+```{r setup, message = FALSE, warning = FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  comment = "#>",
+  fig.width = 7,
+  fig.height = 4.5,
+  warning = FALSE,
+  message = FALSE
+)
+
+library(tator)
+library(ggplot2)
+
+# Fallback when running chunks interactively (outside of Knit / rmarkdown::render)
+if (!exists("params")) {
+  params <- list(
+    host = Sys.getenv("TATOR_HOST", unset = "https://cloud.tator.io"),
+    project_id = NULL,
+    max_media = 50L,
+    max_localizations = 500L,
+    run_temp_roundtrip = FALSE
+  )
+}
+
+token <- Sys.getenv("TATOR_TOKEN", unset = "")
+has_live_creds <- nzchar(params$host) && nzchar(token)
+```
+
+## Overview
+
+This notebook demonstrates how to use the **`tator`** R package (`tator-r`) to
+connect to a Tator server, explore projects and media, convert annotations into
+tidy R data frames, visualize bounding boxes and attributes with `ggplot2`,
+and transfer files via presigned URLs.
+
+> **New to R? Quick syntax cheat-sheet:**
+>
+> - `<-` is variable assignment (equivalent to `=` in Python).
+> - `|>` is R's native pipe: `x |> f(a = 1)` means `f(x, a = 1)`.
+> - `list(a = 1, b = "x")` is like a Python `dict`; access fields with `$`
+>   (`media$name`) or `[[` (`medias[[1]]`, 1-based indexing).
+> - `c(1, 2, 3)` creates a vector (array); `1:5` is `c(1, 2, 3, 4, 5)`.
+
+### Running this notebook against your own Tator server
+
+Set `TATOR_HOST` and `TATOR_TOKEN` in your environment (or `.Renviron`), then
+open this file in **RStudio**, **Positron**, or render it from the terminal:
+
+```sh
+export TATOR_HOST="https://cloud.tator.io"
+export TATOR_TOKEN="your-api-token-here"
+Rscript -e "rmarkdown::render('examples/notebooks/tator_walkthrough.Rmd')"
+```
+
+```{r mode-banner, echo = FALSE, results = "asis"}
+if (has_live_creds) {
+  cat(sprintf(
+    "> **Mode:** Live connection to `%s` (credentials found in `TATOR_TOKEN`).\n",
+    params$host
+  ))
+} else {
+  cat(
+    "> **Mode:** Offline preview (`TATOR_TOKEN` not set). Live API chunks are shown ",
+    "without executing, and the data frame / `ggplot2` sections run on a small ",
+    "sample dataset so every plot renders cleanly.\n",
+    sep = ""
+  )
+}
+```
+
+---
+
+## 1. Connect & Explore the Live OpenAPI Schema
+
+`get_api()` fetches `{host}/schema` (cached in memory with HTTP `ETag` / `304`
+revalidation) and dynamically binds every endpoint exposed by your Tator server.
+Because the bindings come from the live schema, the client stays in sync with
+new server endpoints automatically.
+
+```{r connect, eval = has_live_creds}
+api <- get_api(host = params$host, token = token)
+api
+```
+
+### Two equivalent calling styles
+
+Every endpoint can be called in either style:
+
+1. **Dynamic method style** (mirrors `tator-py`): `api$get_project_list()`
+2. **Pipe-friendly static wrapper** (idiomatic R, with native `?tator_get_project_list` help): `api |> tator_get_project_list()`
+
+```{r inspect-schema, eval = has_live_creds}
+# Who am I authenticated as?
+me <- api$whoami()
+cat(sprintf("Authenticated as: %s (%s)\n", me$username, me$email))
+
+# Search all bound operations on this server
+api$operations("localization") |> head(10)
+
+# Print live OpenAPI docs for any operation right in the console
+api$help("get_media_list")
+```
+
+---
+
+## 2. Projects, Media Types, and Sections
+
+Let's fetch the projects accessible to your token and convert the result into a
+data frame with `to_dataframe()`.
+
+```{r projects, eval = has_live_creds}
+projects <- api |> tator_get_project_list()
+projects_df <- to_dataframe(projects)
+
+# Show a compact table of accessible projects
+keep_cols <- intersect(c("id", "name", "summary", "num_files"), names(projects_df))
+knitr::kable(head(projects_df[, keep_cols, drop = FALSE], 10))
+
+# Pick the requested project_id parameter, or default to the first project
+project_id <- if (!is.null(params$project_id)) {
+  as.integer(params$project_id)
+} else if (length(projects) > 0L) {
+  projects[[1L]]$id
+} else {
+  stop("No accessible projects found for this token.")
+}
+cat("Using project_id =", project_id, "\n")
+```
+
+Now inspect the media types, localization types, and sections in the project:
+
+```{r project-types, eval = has_live_creds}
+media_types <- api |> tator_get_media_type_list(project = project_id)
+loc_types   <- api |> tator_get_localization_type_list(project = project_id)
+sections    <- api |> tator_get_section_list(project = project_id)
+
+cat(sprintf(
+  "Project %d has %d media type(s), %d localization type(s), and %d section(s).\n",
+  project_id, length(media_types), length(loc_types), length(sections)
+))
+
+if (length(loc_types) > 0L) {
+  lt_df <- to_dataframe(loc_types)
+  knitr::kable(lt_df[, intersect(c("id", "name", "dtype", "description"), names(lt_df)), drop = FALSE])
+}
+```
+
+---
+
+## 3. Paginating Media & Flattening Attributes
+
+For large projects, `paginate_all()` handles cursor pagination automatically
+(`after` + `start`/`stop`) and can convert the combined result straight into a
+`data.frame` / `tibble` with `as_df = TRUE`.
+
+By default, `to_dataframe()` flattens Tator's nested `attributes` map into
+top-level columns (automatically prefixing colliding names like `name` as
+`attr_name`, or using any `attr_prefix` you specify).
+
+```{r fetch-media, eval = has_live_creds}
+medias <- paginate_all(
+  api,
+  "get_media_list",
+  project = project_id,
+  batch_size = min(params$max_media, 250L),
+  max_pages = ceiling(params$max_media / 250L),
+  as_df = FALSE,
+  progress = FALSE
+)
+
+if (length(medias) > params$max_media) {
+  medias <- structure(unclass(medias)[seq_len(params$max_media)], class = c("tator_list", "list"))
+}
+
+media_df <- to_dataframe(medias, flatten_attributes = TRUE)
+cat(sprintf("Fetched %d media item(s) with %d column(s).\n", nrow(media_df), ncol(media_df)))
+
+preview_cols <- intersect(c("id", "name", "width", "height", "num_frames", "fps"), names(media_df))
+if (nrow(media_df) > 0L) {
+  knitr::kable(head(media_df[, preview_cols, drop = FALSE], 10))
+}
+```
+
+---
+
+## 4. Fetching & Displaying a Frame Inline
+
+Binary endpoints like `GET /rest/GetFrame/{id}` save the returned image to a
+temporary file (or an explicit `out_path`) and return its path—which plugs
+straight into `knitr::include_graphics()` inside R Markdown notebooks.
+
+```{r fetch-frame, eval = has_live_creds, out.width = "70%"}
+if (length(medias) > 0L) {
+  first_media <- medias[[1L]]
+  frame_path <- api$get_frame(id = first_media$id, frames = c(0L))
+  cat(sprintf("Saved frame 0 of '%s' (ID %d) to %s\n", first_media$name, first_media$id, frame_path))
+  knitr::include_graphics(frame_path)
+} else {
+  cat("No media in this project to preview.\n")
+}
+```
+
+---
+
+## 5. Analyzing & Plotting Annotations with `ggplot2`
+
+Let's paginate localizations into a flat data frame and visualize:
+
+1. **Attribute breakdown** (counts by species/label or localization type)
+2. **Spatial heatmap / scatter** of normalized bounding-box coordinates (`x`, `y`)
+
+If this notebook is knitted offline without `TATOR_TOKEN`, we generate a small
+synthetic `tator_list` in the exact same shape so you can still see how
+`to_dataframe()` and `ggplot2` work together.
+
+```{r fetch-or-simulate-locs}
+if (has_live_creds) {
+  locs_df <- paginate_all(
+    api,
+    "get_localization_list",
+    project = project_id,
+    batch_size = min(params$max_localizations, 500L),
+    max_pages = ceiling(params$max_localizations / 500L),
+    as_df = TRUE,
+    progress = FALSE
+  )
+  data_source <- sprintf("Project %d (live)", project_id)
+} else {
+  # Offline sample data matching Tator's Localization JSON structure
+  set.seed(42)
+  species_pool <- c("Atlantic Cod", "Haddock", "Scallop", "Flounder", "Skate")
+  n_demo <- 120L
+  sample_locs <- lapply(seq_len(n_demo), function(i) {
+    sp <- sample(species_pool, 1L, prob = c(0.35, 0.25, 0.20, 0.12, 0.08))
+    list(
+      id = i,
+      media = sample(101:105, 1L),
+      frame = sample(0:600, 1L),
+      x = pmin(pmax(rnorm(1L, mean = 0.5, sd = 0.18), 0.02), 0.90),
+      y = pmin(pmax(rnorm(1L, mean = 0.55, sd = 0.16), 0.02), 0.90),
+      width = runif(1L, 0.04, 0.14),
+      height = runif(1L, 0.04, 0.12),
+      attributes = list(
+        species = sp,
+        confidence = round(runif(1L, 0.65, 0.99), 3),
+        verified = sample(c(TRUE, FALSE), 1L, prob = c(0.7, 0.3))
+      )
+    )
+  })
+  locs_df <- to_dataframe(sample_locs, flatten_attributes = TRUE)
+  data_source <- "Offline sample dataset"
+}
+
+cat(sprintf("Loaded %d localization(s) from %s.\n", nrow(locs_df), data_source))
+```
+
+### Plot A: Category Counts
+
+```{r plot-categories}
+if (nrow(locs_df) > 0L) {
+  # Pick the first interesting categorical column (e.g. an attribute like `species`)
+  meta_cols <- c(
+    "id", "elemental_id", "project", "meta", "media", "user",
+    "created_by", "modified_by", "created_datetime", "modified_datetime",
+    "version", "parent", "thumbnail_image"
+  )
+  candidate_cols <- setdiff(names(locs_df), meta_cols)
+  char_cols <- candidate_cols[vapply(locs_df[candidate_cols], function(col) {
+    (is.character(col) || is.logical(col)) && length(unique(col[!is.na(col)])) > 0L
+  }, logical(1L))]
+
+  plot_col <- if (length(char_cols) > 0L) char_cols[[1L]] else intersect(c("meta", "media"), names(locs_df))[[1L]]
+  counts <- sort(table(as.character(locs_df[[plot_col]])), decreasing = TRUE)
+  top_counts <- head(counts, 15L)
+
+  bar_df <- data.frame(
+    category = factor(names(top_counts), levels = rev(names(top_counts))),
+    n = as.integer(top_counts)
+  )
+
+  ggplot(bar_df, aes(x = category, y = n)) +
+    geom_col(fill = "#18bc9c") +
+    geom_text(aes(label = n), hjust = -0.2, size = 3.5) +
+    coord_flip() +
+    scale_y_continuous(expand = expansion(mult = c(0, 0.15))) +
+    labs(
+      title = sprintf("Localization Counts by `%s`", plot_col),
+      subtitle = data_source,
+      x = NULL,
+      y = "Count"
+    ) +
+    theme_minimal(base_size = 13)
+}
+```
+
+### Plot B: Spatial Distribution of Localizations in Frame Coordinates
+
+Tator stores normalized image coordinates where `(0, 0)` is the **top-left**
+corner of the frame and `(1, 1)` is the bottom-right. Reversing the y-axis with
+`scale_y_reverse()` matches the video player orientation.
+
+```{r plot-spatial}
+if (nrow(locs_df) > 0L && all(c("x", "y") %in% names(locs_df))) {
+  spatial_df <- locs_df[!is.na(locs_df$x) & !is.na(locs_df$y), , drop = FALSE]
+  if (nrow(spatial_df) > 0L) {
+    # Compute box centers if width & height exist, otherwise use (x, y)
+    spatial_df$cx <- if ("width" %in% names(spatial_df)) {
+      spatial_df$x + ifelse(is.na(spatial_df$width), 0, spatial_df$width / 2)
+    } else {
+      spatial_df$x
+    }
+    spatial_df$cy <- if ("height" %in% names(spatial_df)) {
+      spatial_df$y + ifelse(is.na(spatial_df$height), 0, spatial_df$height / 2)
+    } else {
+      spatial_df$y
+    }
+
+    color_col <- if ("species" %in% names(spatial_df)) "species" else NULL
+
+    p <- ggplot(spatial_df, aes(x = cx, y = cy)) +
+      coord_fixed(xlim = c(0, 1)) +
+      scale_y_reverse(limits = c(1, 0)) +
+      labs(
+        title = "Spatial Distribution of Localizations",
+        subtitle = paste(data_source, "(normalized frame coordinates)"),
+        x = "Normalized X",
+        y = "Normalized Y"
+      ) +
+      theme_minimal(base_size = 13)
+
+    if (!is.null(color_col)) {
+      p <- p + geom_point(aes(color = .data[[color_col]]), alpha = 0.75, size = 2.4) +
+        labs(color = color_col)
+    } else {
+      p <- p + geom_point(color = "#2c3e50", alpha = 0.6, size = 2.2)
+    }
+    p
+  }
+}
+```
+
+---
+
+## 6. Bulk Writing with `chunked_create()`
+
+When inserting thousands of localizations or states, `chunked_create()` splits
+your specs into chunks (default 500), retries transient errors after a backoff,
+and adaptively halves `chunk_size` if a chunk fails—matching `tator-py`.
+
+Notice that you can pass plain named R `list()`s **or** a `data.frame`, and
+`tator-r` uses the loaded OpenAPI schema to automatically box length-1 arrays
+(e.g. `media_ids = c(42)` -> `[42]`) and preserve full floating-point precision.
+
+```{r chunked-create-example, eval = FALSE}
+# Build 1,200 box localization specs
+specs <- lapply(seq_len(1200L), function(i) {
+  list(
+    type = loc_type_id,
+    media_id = media_id,
+    version = version_id,
+    frame = i - 1L,
+    x = 0.25,
+    y = 0.25,
+    width = 0.1,
+    height = 0.1,
+    attributes = list(species = "Atlantic Cod", verified = FALSE)
+  )
+})
+
+# Create in chunks of 500 with automatic retry + adaptive halving
+responses <- chunked_create(
+  api$create_localization_list,
+  project = project_id,
+  body = specs,
+  chunk_size = 500L
+)
+
+created_ids <- unlist(lapply(responses, function(r) r$id))
+cat("Created", length(created_ids), "localizations.\n")
+```
+
+---
+
+## 7. Presigned Uploads & Downloads
+
+`tator-r` uses Tator's modern presigned object-storage workflow
+(`get_upload_info` -> single-part or parallel multipart `PUT` ->
+`complete_upload`), including Azure Blob Storage SAS headers and Tator's
+100 MB size-salted MD5 fingerprinting (`tator_md5sum()`).
+
+### Non-destructive Temporary File Round-Trip
+
+Set `params: run_temp_roundtrip: true` to execute this live against your server:
+
+```{r temp-roundtrip, eval = has_live_creds && isTRUE(params$run_temp_roundtrip)}
+src <- tempfile(fileext = ".csv")
+write.csv(data.frame(frame = 1:5, count = c(2, 0, 4, 1, 3)), src, row.names = FALSE)
+
+created <- upload_temporary_file(api, project = project_id, path = src, hours = 1L)
+tf_obj  <- api$get_temporary_file(id = created$id)
+
+dst <- tempfile(fileext = ".csv")
+download_temporary_file(api, tf_obj, out_path = dst)
+
+stopifnot(identical(unname(tools::md5sum(src)), unname(tools::md5sum(dst))))
+cat("Verified byte-for-byte round-trip for TemporaryFile ID:", created$id, "\n")
+```
+
+### Media Upload & Download Examples
+
+```{r media-transfer-examples, eval = FALSE}
+# Upload an image or video (automatically routes to create_media_list or transcode)
+upload_res <- upload_media(
+  api,
+  type_id = media_type_id,
+  path = "dive_clip.mp4",
+  section = "Field Survey 2026"
+)
+
+# Download the 720p H.264 streaming rendition of a video
+media <- api$get_media(id = media_id)
+download_media(
+  api,
+  media,
+  out_path = "dive_clip_720p.mp4",
+  quality = 720,
+  media_type = "streaming",
+  codec_or_mime = "h264"
+)
+```
+
+---
+
+## 8. Structured Error Handling
+
+HTTP errors raise `tator_api_error` conditions carrying `$status`, `$reason`,
+`$response_body`, `$headers`, and `$url`, making them easy to catch cleanly in
+production scripts.
+
+```{r error-handling, eval = has_live_creds}
+result <- tryCatch(
+  api$get_media(id = -1L),
+  tator_api_error = function(e) {
+    cat(sprintf("Caught tator_api_error (HTTP %s): %s\n", e$status, e$reason))
+    NULL
+  }
+)
+```

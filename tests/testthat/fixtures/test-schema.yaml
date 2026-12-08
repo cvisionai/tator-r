@@ -1,0 +1,815 @@
+openapi: 3.0.2
+info:
+  title: Tator Test API
+  version: 0.1.0-test
+paths:
+  /rest/Projects:
+    get:
+      operationId: GetProjectList
+      summary: Get project list
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Project'
+  /rest/Medias/{project}:
+    get:
+      operationId: GetMediaList
+      summary: Get media list
+      parameters:
+        - name: project
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: media_id
+          in: query
+          schema:
+            type: array
+            items:
+              type: integer
+        - name: after
+          in: query
+          schema:
+            type: integer
+        - name: start
+          in: query
+          schema:
+            type: integer
+        - name: stop
+          in: query
+          schema:
+            type: integer
+        - name: archived
+          in: query
+          schema:
+            type: boolean
+        - name: attribute
+          in: query
+          schema:
+            type: array
+            items:
+              type: string
+        - name: attribute_lt
+          in: query
+          schema:
+            type: array
+            items:
+              type: string
+        - name: attribute_lte
+          in: query
+          schema:
+            type: array
+            items:
+              type: string
+        - name: attribute_gt
+          in: query
+          schema:
+            type: array
+            items:
+              type: string
+        - name: attribute_gte
+          in: query
+          schema:
+            type: array
+            items:
+              type: string
+        - name: attribute_contains
+          in: query
+          schema:
+            type: array
+            items:
+              type: string
+        - name: attribute_distance
+          in: query
+          schema:
+            type: array
+            items:
+              type: string
+        - name: attribute_null
+          in: query
+          schema:
+            type: array
+            items:
+              type: string
+        - name: related_attribute
+          in: query
+          schema:
+            type: array
+            items:
+              type: string
+        - name: encoded_search
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Media'
+    post:
+      operationId: CreateMediaList
+      summary: Create media list
+      parameters:
+        - name: project
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - $ref: '#/components/schemas/MediaSpec'
+                - type: array
+                  items:
+                    $ref: '#/components/schemas/MediaSpec'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateListResponse'
+  /rest/Media/{id}:
+    get:
+      operationId: GetMedia
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Media'
+    delete:
+      operationId: DeleteMedia
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '204':
+          description: Deleted
+  /rest/MediaType/{id}:
+    get:
+      operationId: GetMediaType
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MediaType'
+  /rest/Localizations/{project}:
+    post:
+      operationId: CreateLocalizationList
+      parameters:
+        - name: project
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: '#/components/schemas/LocalizationSpec'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateListResponse'
+  /rest/UploadInfo/{project}:
+    get:
+      operationId: GetUploadInfo
+      parameters:
+        - name: project
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: num_parts
+          in: query
+          schema:
+            type: integer
+        - name: media_id
+          in: query
+          schema:
+            type: integer
+        - name: file_id
+          in: query
+          schema:
+            type: integer
+        - name: filename
+          in: query
+          schema:
+            type: string
+        - name: bucket_id
+          in: query
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UploadInfo'
+  /rest/UploadCompletion/{project}:
+    post:
+      operationId: CompleteUpload
+      parameters:
+        - name: project
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UploadCompletionSpec'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+  /rest/DownloadInfo/{project}:
+    post:
+      operationId: GetDownloadInfo
+      parameters:
+        - name: project
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: expiration
+          in: query
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DownloadInfoSpec'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DownloadInfo'
+  /rest/Transcode/{project}:
+    post:
+      operationId: Transcode
+      parameters:
+        - name: project
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TranscodeSpec'
+      responses:
+        '201':
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+  /rest/AuxiliaryFiles/{id}:
+    post:
+      operationId: CreateAuxiliaryFile
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: role
+          in: query
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AuxiliaryFileDefinition'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+  /rest/TemporaryFiles/{project}:
+    post:
+      operationId: CreateTemporaryFile
+      parameters:
+        - name: project
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TemporaryFileSpec'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateResponse'
+  /rest/FileType/{id}:
+    get:
+      operationId: GetFileType
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FileType'
+  /rest/Files/{project}:
+    post:
+      operationId: CreateFile
+      parameters:
+        - name: project
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FileSpec'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateResponse'
+  /rest/File/{id}:
+    get:
+      operationId: GetFile
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GenericFile'
+    patch:
+      operationId: UpdateFile
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FileUpdate'
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+  /rest/GetFrame/{id}:
+    get:
+      operationId: GetFrame
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: frames
+          in: query
+          schema:
+            type: array
+            items:
+              type: integer
+      responses:
+        '200':
+          description: Image bytes
+          content:
+            image/*:
+              schema:
+                type: string
+                format: binary
+  /rest/LocalizationRaster/{id}:
+    get:
+      operationId: GetLocalizationRaster
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Binary raster
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+  /rest/RasterRevision/{id}:
+    put:
+      operationId: UploadRasterRevision
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+  /rest/LocalizationGraphics/{id}:
+    post:
+      operationId: GetLocalizationGraphicsBatch
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Multipart batch
+          content:
+            multipart/mixed:
+              schema:
+                type: string
+                format: binary
+  /rest/HealthCheck:
+    get:
+      operationId: HealthCheck
+      responses:
+        '200':
+          description: OK
+          content:
+            text/plain:
+              schema:
+                type: string
+  /rest/UnionExample/{id}:
+    get:
+      operationId: GetUnionExample
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Union result
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/CreateResponse'
+                  - $ref: '#/components/schemas/MessageResponse'
+components:
+  schemas:
+    Project:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+    Media:
+      type: object
+      properties:
+        id:
+          type: integer
+        project:
+          type: integer
+        name:
+          type: string
+        media_files:
+          $ref: '#/components/schemas/MediaFiles'
+        attributes:
+          type: object
+    MediaFiles:
+      type: object
+      properties:
+        archival:
+          type: array
+          items:
+            $ref: '#/components/schemas/VideoDefinition'
+        streaming:
+          type: array
+          items:
+            $ref: '#/components/schemas/VideoDefinition'
+        image:
+          type: array
+          items:
+            $ref: '#/components/schemas/ImageDefinition'
+        thumbnail:
+          type: array
+          items:
+            $ref: '#/components/schemas/ImageDefinition'
+        thumbnail_gif:
+          type: array
+          items:
+            $ref: '#/components/schemas/ImageDefinition'
+        attachment:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuxiliaryFileDefinition'
+    VideoDefinition:
+      type: object
+      properties:
+        path:
+          type: string
+        codec:
+          type: string
+        resolution:
+          type: array
+          items:
+            type: integer
+    ImageDefinition:
+      type: object
+      properties:
+        path:
+          type: string
+        mime:
+          type: string
+        resolution:
+          type: array
+          items:
+            type: integer
+    AuxiliaryFileDefinition:
+      type: object
+      properties:
+        path:
+          type: string
+        name:
+          type: string
+        size:
+          type: integer
+    MediaType:
+      type: object
+      properties:
+        id:
+          type: integer
+        project:
+          type: integer
+    MediaSpec:
+      type: object
+      additionalProperties: false
+      properties:
+        type:
+          type: integer
+        name:
+          type: string
+        url:
+          type: string
+        md5:
+          type: string
+        uid:
+          type: string
+        gid:
+          type: string
+        section:
+          type: string
+        section_id:
+          type: integer
+        size:
+          type: integer
+        attributes:
+          type: object
+        media_ids:
+          type: array
+          items:
+            type: integer
+    LocalizationSpec:
+      type: object
+      properties:
+        type:
+          type: integer
+        media_id:
+          type: integer
+        frame:
+          type: integer
+        x:
+          type: number
+        y:
+          type: number
+        media_ids:
+          type: array
+          items:
+            type: integer
+        attributes:
+          type: object
+    UploadInfo:
+      type: object
+      properties:
+        urls:
+          type: array
+          items:
+            type: string
+        key:
+          type: string
+        upload_id:
+          type: string
+    UploadCompletionSpec:
+      type: object
+      properties:
+        key:
+          type: string
+        upload_id:
+          type: string
+        bucket_id:
+          type: integer
+        parts:
+          type: array
+          items:
+            type: object
+            properties:
+              ETag:
+                type: string
+              PartNumber:
+                type: integer
+    DownloadInfoSpec:
+      type: object
+      properties:
+        keys:
+          type: array
+          items:
+            type: string
+    DownloadInfo:
+      type: object
+      properties:
+        key:
+          type: string
+        url:
+          type: string
+    TranscodeSpec:
+      type: object
+      properties:
+        type:
+          type: integer
+        uid:
+          type: string
+        gid:
+          type: string
+        url:
+          type: string
+        name:
+          type: string
+        section:
+          type: string
+        md5:
+          type: string
+        size:
+          type: integer
+    TemporaryFileSpec:
+      type: object
+      properties:
+        url:
+          type: string
+        name:
+          type: string
+        lookup:
+          type: string
+        hours:
+          type: integer
+    FileType:
+      type: object
+      properties:
+        id:
+          type: integer
+        project:
+          type: integer
+    FileSpec:
+      type: object
+      properties:
+        name:
+          type: string
+        type:
+          type: integer
+        description:
+          type: string
+        attributes:
+          type: object
+    FileUpdate:
+      type: object
+      properties:
+        path:
+          type: string
+    GenericFile:
+      type: object
+      properties:
+        id:
+          type: integer
+        path:
+          type: string
+        name:
+          type: string
+    CreateResponse:
+      type: object
+      required:
+        - id
+      properties:
+        id:
+          type: integer
+        message:
+          type: string
+    CreateListResponse:
+      type: object
+      required:
+        - id
+      properties:
+        id:
+          type: array
+          items:
+            type: integer
+        message:
+          type: string
+    MessageResponse:
+      type: object
+      required:
+        - message
+      properties:
+        message:
+          type: string

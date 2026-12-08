@@ -1,107 +1,67 @@
-reference:
-- title: REST API wrapper functions
-  contents:
-  - '`TatorApi`'
-  
-- title: Model Definitions
-  contents:
-  - '`Algorithm`'
-  - '`AlgorithmLaunch`'
-  - '`AlgorithmLaunchSpec`'
-  - '`AlgorithmManifest`'
-  - '`AlgorithmManifestSpec`'
-  - '`AlgorithmParameter`'
-  - '`AlgorithmSpec`'
-  - '`Analysis`'
-  - '`AnalysisSpec`'
-  - '`ApiClient`'
-  - '`ApiResponse`'
-  - '`ArchiveConfig`'
-  - '`AttributeBulkUpdate`'
-  - '`AttributeType`'
-  - '`AudioDefinition`'
-  - '`AutocompleteService`'
-  - '`BadRequestResponse`'
-  - '`ColorMap`'
-  - '`CreateListResponse`'
-  - '`CreateResponse`'
-  - '`Credentials`'
-  - '`EncodeConfig`'
-  - '`Favorite`'
-  - '`FavoriteSpec`'
-  - '`FavoriteUpdate`'
-  - '`Fill`'
-  - '`Job`'
-  - '`JobNode`'
-  - '`Leaf`'
-  - '`LeafSpec`'
-  - '`LeafSuggestion`'
-  - '`LeafType`'
-  - '`LeafTypeSpec`'
-  - '`LeafTypeUpdate`'
-  - '`LeafUpdate`'
-  - '`Localization`'
-  - '`LocalizationSpec`'
-  - '`LocalizationType`'
-  - '`LocalizationTypeSpec`'
-  - '`LocalizationTypeUpdate`'
-  - '`LocalizationUpdate`'
-  - '`Media`'
-  - '`MediaFiles`'
-  - '`MediaNext`'
-  - '`MediaPrev`'
-  - '`MediaSpec`'
-  - '`MediaStats`'
-  - '`MediaType`'
-  - '`MediaTypeSpec`'
-  - '`MediaTypeUpdate`'
-  - '`MediaUpdate`'
-  - '`Membership`'
-  - '`MembershipSpec`'
-  - '`MembershipUpdate`'
-  - '`MessageResponse`'
-  - '`MoveVideoSpec`'
-  - '`NotFoundResponse`'
-  - '`NotifySpec`'
-  - '`Project`'
-  - '`ProjectSpec`'
-  - '`ResolutionConfig`'
-  - '`S3StorageConfig`'
-  - '`Section`'
-  - '`SectionSpec`'
-  - '`State`'
-  - '`StateMergeUpdate`'
-  - '`StateSpec`'
-  - '`StateTrimUpdate`'
-  - '`StateType`'
-  - '`StateTypeSpec`'
-  - '`StateTypeUpdate`'
-  - '`StateUpdate`'
-  - '`TemporaryFile`'
-  - '`TemporaryFileSpec`'
-  - '`Token`'
-  - '`Transcode`'
-  - '`TranscodeSpec`'
-  - '`TusBaseRequest`'
-  - '`TusBaseUploader`'
-  - '`TusClient`'
-  - '`TusRequest`'
-  - '`TusUploader`'
-  - '`User`'
-  - '`UserUpdate`'
-  - '`Version`'
-  - '`VersionSpec`'
-  - '`VersionUpdate`'
-  - '`VideoClip`'
-  - '`VideoDefinition`'
+url: https://cvisionai.github.io/tator-r/
 
-- title: Utility functions
-  contents:
-  - '`chunked_create`'
-  - '`download_media`'
-  - '`download_temporary_file`'
-  - '`get_api`'
-  - '`upload_file`'
-  - '`upload_media`'
-  - '`upload_media_archive`'
-  - '`upload_temporary_file`'
+template:
+  bootstrap: 5
+  bootswatch: flatly
+
+home:
+  title: tator — R Client for Tator
+  description: >
+    Dynamic OpenAPI client, pipe-friendly static wrappers, tidy data frame
+    utilities, and presigned media transfers for the Tator annotation platform.
+
+reference:
+  - title: Client & Schema Discovery
+    desc: Connect to a Tator host and inspect live OpenAPI endpoints.
+    contents:
+      - get_api
+      - tator_help
+      - tator_guide
+      - clear_schema_cache
+      - as.list.tator_object
+      - starts_with("print.")
+
+  - title: Data Frames, Filtering & Pagination
+    desc: Idiomatic R utilities for querying, filtering, streaming, and tabulating Tator data.
+    contents:
+      - to_dataframe
+      - as.data.frame.tator_list
+      - as.data.frame.tator_object
+      - to_sf
+      - tator_filter
+      - tator_distance_filter
+      - tator_encode_search
+      - get_paginator
+      - paginate_all
+      - stream_jsonl
+      - chunked_create
+
+  - title: Presigned Uploads, Downloads & Graphics
+    desc: Presigned object-storage transfers and tiled frame/graphic unpacking.
+    contents:
+      - upload_media
+      - upload_attachment
+      - upload_temporary_file
+      - upload_generic_file
+      - tator_md5sum
+      - download_media
+      - download_attachment
+      - download_temporary_file
+      - get_images
+      - full_state_graphic
+
+  - title: Projects, Organizations & Users
+    contents:
+      - matches("^tator_.*(project|organization|membership|affiliation|user|group|invitation|whoami|token|password|row_protection)")
+
+  - title: Media, Sections & Files
+    contents:
+      - matches("^tator_.*(media|section|transcode|upload|download|video_file|audio_file|image_file|auxiliary_file|temporary_file|file|bookmark|favorite|permalink)")
+
+  - title: Localizations, States, Leaves & Versions
+    contents:
+      - matches("^tator_.*(localization|state|leaf|version|attribute|raster|frame)")
+
+  - title: Algorithms, Applets, Jobs & Platform
+    contents:
+      - matches("^tator_.*(algorithm|applet|job|analysis|bucket|change_log|email|notify|health|hosted_template|clone)")

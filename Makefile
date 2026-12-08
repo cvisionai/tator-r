@@ -1,31 +1,29 @@
+SCHEMA_PATH ?= ../../../api/main/schema/schema.yaml
 
+.PHONY: generate document test check install explorer clean
 
-.PHONY: r-bindings
-r-bindings:
-	rm -rf tmp
-	mkdir -p tmp
-	rm -f tator-openapi-schema.yaml
-	curl -s -L https://cloud.tator.io/schema > tator-openapi-schema.yaml
-	./codegen.py tator-openapi-schema.yaml
-	docker run -it --rm \
-		-v $(shell pwd):/pwd \
-		-v $(shell pwd)/tmp:/out openapitools/openapi-generator-cli:v5.0.0-beta \
-		generate -c /pwd/config.json \
-		-i /pwd/tator-openapi-schema.yaml \
-		-g r -o /out/tator-r-new-bindings -t /pwd/templates
-	rm tator-openapi-schema.yaml
-	rm -f R/generated_*
-	cd $(shell pwd)/tmp/tator-r-new-bindings/R && \
-	  for f in $$(ls -l | awk -F':[0-9]* ' '/:/{print $$2}'); do cp -- "$$f" "../../../R/generated_$$f"; done
-	Rscript -e "devtools::document()"
-	Rscript -e "pkgdown::build_site()"
+generate:
+	Rscript tools/generate_wrappers.R "$(SCHEMA_PATH)" R/api-generated.R inst/endpoints-reference.md
+	cp inst/llms.txt llms.txt
+	mkdir -p pkgdown/assets
+	cp inst/llms.txt pkgdown/assets/llms.txt
+	cp inst/endpoints-reference.md pkgdown/assets/llms-full.txt
+	Rscript -e "roxygen2::roxygenise('.')"
 
-.PHONY: r-templates
-r-templates:
-	mkdir -p new-templates
-	docker run -it --rm \
-		-v $(shell pwd):/pwd \
-		-v $(shell pwd)/new-templates:/out \
-		openapitools/openapi-generator-cli:v5.0.0-beta \
-		author template \
-		-g r --library webclient -o /out
+document:
+	Rscript -e "roxygen2::roxygenise('.')"
+
+test:
+	Rscript -e "testthat::test_local('.')"
+
+check:
+	_R_CHECK_FORCE_SUGGESTS_=false Rscript -e "rcmdcheck::rcmdcheck('.', args = c('--no-manual'), error_on = 'note')"
+
+install:
+	R CMD INSTALL .
+
+explorer:
+	Rscript -e "shiny::runApp('examples/shiny_explorer', host = '127.0.0.1', port = 8787, launch.browser = FALSE)"
+
+clean:
+	rm -rf *.Rcheck *.tar.gz

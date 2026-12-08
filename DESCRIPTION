@@ -1,29 +1,42 @@
 Package: tator
 Title: R Client for 'Tator'
-Version: 0.0.3
-Authors@R: 
-    person(family = "CVision AI",
+Version: 0.1.0
+Authors@R:
+    person(family = "CVision AI, Inc.",
            role = c("aut", "cre", "cph"),
            email = "info@cvisionai.com")
-Description: This is the R client for 'Tator' from 'CVision AI'.
-    The 'Tator' API documentation can be found at <https://tator.io/api/0>.
+Description: R client for the 'Tator' video and image annotation platform.
+    Dynamically binds the 'Tator' OpenAPI schema at runtime with thin
+    pipe-friendly static wrapper functions, schema-aware JSON serialization,
+    data frame and tibble conversion, cursor pagination, adaptive chunked
+    writes, and presigned multipart uploads and downloads.
 License: MIT + file LICENSE
+URL: https://github.com/cvisionai/tator-r, https://www.tator.io
+BugReports: https://github.com/cvisionai/tator-r/issues
 Encoding: UTF-8
-LazyData: true
 Roxygen: list(markdown = TRUE)
-RoxygenNote: 7.1.2
-Depends: R (>= 3.5.0)
+Config/testthat/edition: 3
+Depends: R (>= 4.1.0)
 Imports:
-  R6,
-  httr,
-  jsonlite,
-  stringr,
-  uuid,
-  mime,
-  purrr
-Suggests: 
-  testthat,
-  caTools,
-  optparse,
-  logging,
-  pkgdown
+    cli,
+    httr2 (>= 1.0.0),
+    jsonlite,
+    mime,
+    rlang,
+    stats,
+    tools,
+    utils,
+    uuid,
+    yaml
+Suggests:
+    ggplot2,
+    knitr,
+    magick,
+    rmarkdown,
+    roxygen2,
+    sf,
+    testthat (>= 3.0.0),
+    tibble,
+    withr
+VignetteBuilder: knitr
+Config/roxygen2/version: 8.1.2

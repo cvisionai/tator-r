@@ -1,0 +1,112 @@
+# tator (tator-r) — R Client for Tator
+
+> Modern R bindings for the Tator video and image annotation platform (CVision AI). Modeled on `tator-py`, `tator` fetches `{host}/schema` dynamically at runtime (with ETag caching) and pairs it with 239 thin pipe-friendly static wrappers (`tator_*()`), schema-aware JSON encoding, data frame/tibble flattening, attribute filters, cursor pagination, adaptive chunked writes, and presigned multipart uploads/downloads.
+
+## Important: Modern v0.1+ API vs. Legacy v0.0.3
+
+Do **NOT** use patterns from legacy `tator-r` (v0.0.3):
+- No R6 model classes (`MediaSpec$new(...)`, `LocalizationSpec$new(...)`, `TatorApi$new()`) — pass plain named R `list()`s or `data.frame`s (or optional `api$models$MediaSpec(...)`).
+- No TUS `/files/` uploads — all transfers use presigned S3/GCS/Azure object-storage URLs (`upload_media()`, `download_media()`, etc.).
+- Built on `httr2` (not `httr`) with structured `tator_api_error` / `tator_validation_error` `rlang` conditions.
+
+## Quickstart & Core Patterns
+
+### 1. Connect & Discover Live Endpoints
+```r
+library(tator)
+
+api <- get_api(
+  host = Sys.getenv("TATOR_HOST", "https://cloud.tator.io"),
+  token = Sys.getenv("TATOR_TOKEN")
+)
+
+api$whoami()
+api$operations("localization")
+api$help("get_localization_list", format = "markdown") # or format = "json"
+```
+
+Every OpenAPI operation works in two identical styles:
+- Dynamic method (mirrors `tator-py`): `api$get_media_list(project = 1, stop = 50)`
+- Static pipe wrapper (with `?tator_get_media_list` docs): `api |> tator_get_media_list(project = 1, stop = 50)`
+
+### 2. Query, Filter, Paginate & Convert to Data Frame
+```r
+# Attribute filters accept readable R expressions via filter = tator_filter(...)
+locs_df <- paginate_all(
+  api,
+  "get_localization_list",
+  project = 1,
+  filter = tator_filter(
+    species == "Cod",
+    `Common Name` == "Atlantic Cod",
+    confidence >= 0.8,
+    contains(notes, "adult"),
+    !is.na(reviewer),
+    distance(position, 25, 42.36, -71.06)
+  ),
+  batch_size = 1000,
+  as_df = TRUE
+)
+```
+- `to_dataframe()` automatically flattens nested `attributes`, renames colliding attribute columns (`attr_<name>` or custom `attr_prefix`), and parses ISO-8601 timestamps to UTC `POSIXct` (`parse_dates = TRUE`).
+- For complex boolean queries, encode an `AttributeOperationSpec` with `encoded_search = tator_encode_search(spec)`.
+- For 100k+ records, stream NDJSON in bounded batches with `stream_jsonl(api, "get_localization_list", project = 1, batch_size = 1000, as_df = TRUE, callback = ...)`.
+- For spatial analysis (`Suggests: sf`), convert `geopos` (`[lon, lat]`) columns with `to_sf(locs_df)`.
+
+### 3. Bulk Writes (`chunked_create()`)
+```r
+# Accepts a list of named lists OR a data.frame; retries & halves chunk_size on failure
+responses <- chunked_create(
+  api$create_localization_list,
+  project = 1,
+  body = specs,
+  chunk_size = 500
+)
+created_ids <- unlist(lapply(responses, function(r) r$id))
+```
+Schema-aware JSON encoding automatically boxes length-1 R vectors for `type: array` fields (e.g. `media_ids = c(42)` -> `[42]`), preserves empty objects (`list()` -> `{}`), and preserves full double precision (`digits = NA`).
+
+### 4. Presigned Uploads, Downloads & Frame Unpacking
+```r
+upload_media(api, type_id = 12, path = "video.mp4", section = "Survey 2026")
+download_media(api, media, out_path = "video_720p.mp4", quality = 720, media_type = "streaming")
+
+upload_attachment(api, media = media_id, path = "notes.csv")
+download_attachment(api, media, out_path = "notes.csv", name = "notes.csv") # or 1-based index = 1L
+
+upload_temporary_file(api, project = 1, path = "report.csv", hours = 24)
+download_temporary_file(api, temp_file, out_path = "report.csv")
+
+upload_generic_file(api, file_type = 5, path = "model.onnx", description = "Detector weights")
+
+# Unpack tiled frames/graphics (Suggests: magick)
+strip <- api$get_frame(id = media_id, frames = c(0, 30, 60))
+frames <- get_images(strip, media, num_images = 3)
+track_crops <- full_state_graphic(api, state_id = 99)
+```
+
+### 5. Structured Error Handling
+```r
+tryCatch(
+  api$get_media(id = 999999),
+  tator_api_error = function(e) {
+    message("HTTP ", e$status, " on ", e$url, ": ", e$response_body)
+    NULL
+  }
+)
+```
+
+## Key Gotchas for Agents & Users
+- **1-based indexing:** `medias[[1]]`, `download_attachment(..., index = 1L)` (unlike Python's 0-based `index=0`).
+- **Geoposition coordinate order:** Tator JSON `geopos` values are `[lon, lat]` (matching PostGIS and `sf`), whereas `attribute_distance` / `tator_distance_filter(attr, distance_km, lat, lon)` takes `lat` then `lon`.
+- **Error fields:** `tator_api_error` exposes `$status`, `$reason`, `$response_body`, `$headers`, and `$url` (not `$body`, which is reserved by `rlang::abort()`).
+- **MD5 fingerprinting:** `tator_md5sum(path)` hashes the first 100 MB salted with byte size, matching `tator-py`'s `tator.util.md5sum()`.
+- **Optional dependencies:** `magick` (`get_images`, `full_state_graphic`), `sf` (`to_sf`), and `tibble` (`to_dataframe`) are in `Suggests:`; core API operations require none of them.
+
+## Further Documentation
+- Bundled runtime guides: `tator_guide("llms")`, `tator_guide("endpoints")`, `tator_guide("skill")`
+- Compact 239-endpoint reference table: `inst/endpoints-reference.md` (or `system.file("endpoints-reference.md", package = "tator")`)
+- Vignette: `vignette("tator-r", package = "tator")`
+- Interactive Shiny Explorer: `examples/shiny_explorer/app.R` (`make explorer`)
+- Walkthrough R Markdown Notebook: `examples/notebooks/tator_walkthrough.Rmd`
+- Contributor & agent development guide: `AGENTS.md`

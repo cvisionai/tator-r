@@ -1,0 +1,138 @@
+---
+title: "Getting Started with tator"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Getting Started with tator}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  comment = "#>"
+)
+```
+
+The `tator` package provides an R client for the [Tator](https://www.tator.io)
+video and image annotation platform. Modeled on modern `tator-py`, it fetches
+the server's OpenAPI specification dynamically at runtime (with HTTP `ETag`
+caching) and pairs it with thin pipe-friendly static wrappers (`tator_*()`) and
+idiomatic R utilities.
+
+## Connecting to a Tator Server
+
+```{r eval = FALSE}
+library(tator)
+
+api <- get_api(
+  host = "https://cloud.tator.io",
+  token = Sys.getenv("TATOR_TOKEN")
+)
+
+# Inspect available endpoints on this server
+api$operations("localization")
+api$help("get_localization_list")
+```
+
+Every OpenAPI endpoint can be called either as a method on `api` (matching
+`tator-py`) or via its exported pipe-friendly wrapper:
+
+```{r eval = FALSE}
+# Dynamic method style
+projects <- api$get_project_list()
+
+# Pipe-friendly static wrapper (with native ?tator_get_media_list help)
+medias <- api |>
+  tator_get_media_list(project = projects[[1]]$id, stop = 50)
+```
+
+## Working with Data Frames and Attribute Filters
+
+`to_dataframe()` converts Tator lists into rectangular `data.frame` / `tibble`
+objects, automatically flattening nested `attributes` and parsing ISO-8601
+timestamps to `POSIXct`:
+
+```{r}
+library(tator)
+
+sample_locs <- list(
+  list(
+    id = 1L,
+    frame = 10L,
+    x = 0.25,
+    y = 0.40,
+    created_datetime = "2026-04-14T12:30:00Z",
+    attributes = list(species = "Cod", confidence = 0.92, verified = TRUE)
+  ),
+  list(
+    id = 2L,
+    frame = 45L,
+    x = 0.60,
+    y = 0.55,
+    created_datetime = "2026-04-14T12:31:15Z",
+    attributes = list(species = "Haddock", confidence = 0.81)
+  )
+)
+
+df <- to_dataframe(sample_locs)
+df
+```
+
+Use `tator_filter()` to build Tator attribute filters cleanly from R
+expressions and pass them via `filter = ...` to any list endpoint or
+`paginate_all()`:
+
+```{r}
+f <- tator_filter(
+  species == "Cod",
+  confidence >= 0.8,
+  contains(notes, "adult"),
+  !is.na(reviewer)
+)
+f
+```
+
+```{r eval = FALSE}
+all_cod <- paginate_all(
+  api,
+  "get_localization_list",
+  project = 1,
+  filter = tator_filter(species == "Cod", confidence >= 0.8),
+  as_df = TRUE
+)
+```
+
+For very large queries, use `stream_jsonl()` to stream `format = "jsonl"`
+records in bounded batches:
+
+```{r eval = FALSE}
+stream_jsonl(
+  api,
+  "get_localization_list",
+  project = 1,
+  batch_size = 1000,
+  as_df = TRUE,
+  callback = function(batch_df) message("Processed ", nrow(batch_df), " rows")
+)
+```
+
+## Bulk Creation & Presigned Media Transfers
+
+```{r eval = FALSE}
+# Adaptive chunked creation with retry & chunk-size halving
+responses <- chunked_create(
+  api$create_localization_list,
+  project = 1,
+  body = localization_specs,
+  chunk_size = 500
+)
+
+# Presigned parallel multipart uploads and streaming downloads
+upload_media(api, type_id = 12, path = "clip.mp4", section = "Survey 2026")
+download_media(api, media, out_path = "clip_720p.mp4", quality = 720, media_type = "streaming")
+
+# Unpack tiled frames returned by get_frame() or full_state_graphic()
+strip_path <- api$get_frame(media$id, frames = c(0, 30, 60))
+frames <- get_images(strip_path, media, num_images = 3)
+```
