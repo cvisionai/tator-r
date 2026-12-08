@@ -13,4 +13,5 @@
 ^\.github$
 ^_pkgdown\.yml$
 ^README\.Rmd$
+^cran-comments\.md$
 \.tar\.gz$

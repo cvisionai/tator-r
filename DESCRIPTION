@@ -1,15 +1,19 @@
 Package: tator
-Title: R Client for 'Tator'
+Title: Client for the 'Tator' Video and Image Annotation Platform
 Version: 0.1.0
-Authors@R:
-    person(family = "CVision AI, Inc.",
-           role = c("aut", "cre", "cph"),
-           email = "info@cvisionai.com")
-Description: R client for the 'Tator' video and image annotation platform.
-    Dynamically binds the 'Tator' OpenAPI schema at runtime with thin
-    pipe-friendly static wrapper functions, schema-aware JSON serialization,
-    data frame and tibble conversion, cursor pagination, adaptive chunked
-    writes, and presigned multipart uploads and downloads.
+Authors@R: c(
+    person("Benjamin", "Woodward",
+           email = "benjamin.woodward@cvisionai.com",
+           role = c("aut", "cre")),
+    person("CVision AI, Inc.",
+           role = "cph")
+  )
+Description: Provides a client for the 'Tator' <https://www.tator.io> video
+    and image annotation platform. Dynamically binds the 'Tator' 'OpenAPI'
+    schema at runtime with thin pipe-friendly static wrapper functions,
+    schema-aware JSON serialization, data frame and tibble conversion, cursor
+    pagination, adaptive chunked writes, and presigned multipart uploads and
+    downloads.
 License: MIT + file LICENSE
 URL: https://github.com/cvisionai/tator-r, https://www.tator.io
 BugReports: https://github.com/cvisionai/tator-r/issues

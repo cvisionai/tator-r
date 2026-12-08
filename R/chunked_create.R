@@ -27,6 +27,12 @@
 #' @examples
 #' \dontrun{
 #' api <- get_api()
+#' specs <- list(
+#'   list(
+#'     type = 1L, media_id = 10L, version = 1L, frame = 0L,
+#'     x = 0.1, y = 0.2, width = 0.3, height = 0.4
+#'   )
+#' )
 #' responses <- chunked_create(
 #'   api$create_localization_list,
 #'   project = 1,

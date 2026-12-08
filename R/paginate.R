@@ -21,7 +21,7 @@
 #' pager <- get_paginator(api, "get_media_list", batch_size = 500)
 #' iter <- pager$paginate(project = 1)
 #' while (!is.null(page <- iter$next_page())) {
-#'   cat("Fetched", length(page), "items\n")
+#'   message("Fetched ", length(page), " items")
 #' }
 #' }
 get_paginator <- function(api, func_name, batch_size = 1000L) {

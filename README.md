@@ -1,6 +1,6 @@
 # tator
 
-R client for [Tator](https://github.com/cvisionai/tator), a web-based video and image annotation platform developed by [CVision AI](https://www.cvisionai.com).
+R client for [Tator](https://www.tator.io), a web-based video and image annotation platform developed by [CVision AI](https://www.cvisionai.com).
 
 ## Installation
 
@@ -74,15 +74,15 @@ tator_guide("endpoints")                             # compact table of all 239 
 ```
 
 For AI coding agents and LLM tooling, this package ships:
-- [`llms.txt`](llms.txt) (also bundled at `inst/llms.txt` and published at `/llms.txt` via `pkgdown`)
-- [`inst/endpoints-reference.md`](inst/endpoints-reference.md) (compact 239-endpoint reference table, also published as `/llms-full.txt`)
-- [`inst/skills/tator-r/SKILL.md`](inst/skills/tator-r/SKILL.md) (bundled Agent Skill)
-- [`AGENTS.md`](AGENTS.md) (architecture, dev commands, and package invariants)
+- [`llms.txt`](https://github.com/cvisionai/tator-r/blob/main/llms.txt) (also bundled at `inst/llms.txt` and published at `/llms.txt` via `pkgdown`)
+- [`inst/endpoints-reference.md`](https://github.com/cvisionai/tator-r/blob/main/inst/endpoints-reference.md) (compact 239-endpoint reference table, also published as `/llms-full.txt`)
+- [`inst/skills/tator-r/SKILL.md`](https://github.com/cvisionai/tator-r/blob/main/inst/skills/tator-r/SKILL.md) (bundled Agent Skill)
+- [`AGENTS.md`](https://github.com/cvisionai/tator-r/blob/main/AGENTS.md) (architecture, dev commands, and package invariants)
 
 ## Examples
 
-- **Interactive Shiny Explorer GUI:** [`examples/shiny_explorer/app.R`](examples/shiny_explorer/app.R) — enter any Tator Host & Token to browse media, preview frames, plot flattened attributes, test uploads/downloads, and inspect the live OpenAPI schema (`make explorer`).
-- **Walkthrough Notebook:** [`examples/notebooks/tator_walkthrough.Rmd`](examples/notebooks/tator_walkthrough.Rmd) — end-to-end R Markdown showcase covering queries, `to_dataframe()`, `ggplot2` visualizations, `chunked_create()`, presigned transfers, and error handling.
+- **Interactive Shiny Explorer GUI:** [`examples/shiny_explorer/app.R`](https://github.com/cvisionai/tator-r/blob/main/examples/shiny_explorer/app.R) — enter any Tator Host & Token to browse media, preview frames, plot flattened attributes, test uploads/downloads, and inspect the live OpenAPI schema (`make explorer`).
+- **Walkthrough Notebook:** [`examples/notebooks/tator_walkthrough.Rmd`](https://github.com/cvisionai/tator-r/blob/main/examples/notebooks/tator_walkthrough.Rmd) — end-to-end R Markdown showcase covering queries, `to_dataframe()`, `ggplot2` visualizations, `chunked_create()`, presigned transfers, and error handling.
 
 ## Development
 

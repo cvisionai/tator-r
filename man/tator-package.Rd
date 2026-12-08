@@ -4,9 +4,9 @@
 \name{tator-package}
 \alias{tator}
 \alias{tator-package}
-\title{tator: R Client for 'Tator'}
+\title{tator: Client for the 'Tator' Video and Image Annotation Platform}
 \description{
-R client for the 'Tator' video and image annotation platform. Dynamically binds the 'Tator' OpenAPI schema at runtime with thin pipe-friendly static wrapper functions, schema-aware JSON serialization, data frame and tibble conversion, cursor pagination, adaptive chunked writes, and presigned multipart uploads and downloads.
+Provides a client for the 'Tator' \url{https://www.tator.io} video and image annotation platform. Dynamically binds the 'Tator' 'OpenAPI' schema at runtime with thin pipe-friendly static wrapper functions, schema-aware JSON serialization, data frame and tibble conversion, cursor pagination, adaptive chunked writes, and presigned multipart uploads and downloads.
 }
 \seealso{
 Useful links:
@@ -18,11 +18,16 @@ Useful links:
 
 }
 \author{
-\strong{Maintainer}:  CVision AI, Inc. \email{info@cvisionai.com} [copyright holder]
+\strong{Maintainer}: Benjamin Woodward \email{benjamin.woodward@cvisionai.com}
 
 Authors:
 \itemize{
-  \item  CVision AI, Inc. \email{info@cvisionai.com} [copyright holder]
+  \item Benjamin Woodward \email{benjamin.woodward@cvisionai.com}
+}
+
+Other contributors:
+\itemize{
+  \item CVision AI, Inc. [copyright holder]
 }
 
 }

@@ -30,7 +30,7 @@ api <- get_api()
 pager <- get_paginator(api, "get_media_list", batch_size = 500)
 iter <- pager$paginate(project = 1)
 while (!is.null(page <- iter$next_page())) {
-  cat("Fetched", length(page), "items\n")
+  message("Fetched ", length(page), " items")
 }
 }
 }

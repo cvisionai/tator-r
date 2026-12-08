@@ -23,9 +23,13 @@
 #' @return An `sf` object with a `geometry` column of `POINT` geometries.
 #' @export
 #' @examples
-#' \dontrun{
-#' locs <- paginate_all(api, "get_localization_list", project = 1)
-#' locs_sf <- to_sf(locs, geopos_col = "position")
+#' if (requireNamespace("sf", quietly = TRUE)) {
+#'   locs <- list(
+#'     list(id = 1L, attributes = list(position = c(42.3601, -71.0589), species = "Cod")),
+#'     list(id = 2L, attributes = list(position = c(41.5265, -70.6731), species = "Haddock"))
+#'   )
+#'   locs_sf <- to_sf(locs, geopos_col = "position")
+#'   locs_sf
 #' }
 to_sf <- function(objects,
                   geopos_col = NULL,
